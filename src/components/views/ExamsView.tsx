@@ -653,16 +653,34 @@ export function ExamsView() {
           <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-semibold text-ink">Result Counts</span>
-              {form.correct !== '' && form.incorrect !== '' && form.unattempted !== '' ? (
-                <Badge tone={countsMatch ? 'emerald' : 'rose'}>
-                  {countsMatch ? (
-                    <CheckCircle2 className="h-3 w-3" />
-                  ) : (
-                    <AlertCircle className="h-3 w-3" />
-                  )}
-                  Sum: {countSum} / {Number.isFinite(countTotal) ? countTotal : '?'}
-                </Badge>
-              ) : null}
+              <div className="flex items-center gap-2 flex-wrap">
+                {Number.isInteger(countTotal) &&
+                countTotal > 0 &&
+                form.correct.trim() !== '' &&
+                form.incorrect.trim() !== '' &&
+                countC + countI <= countTotal &&
+                countSum !== countTotal ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm({ ...form, unattempted: String(countTotal - countC - countI) })
+                    }
+                    className="text-[11px] font-medium text-cyan-600 dark:text-cyan-300 underline hover:opacity-80"
+                  >
+                    Fill remaining ({countTotal - countC - countI}) as unattempted
+                  </button>
+                ) : null}
+                {form.correct !== '' && form.incorrect !== '' && form.unattempted !== '' ? (
+                  <Badge tone={countsMatch ? 'emerald' : 'rose'}>
+                    {countsMatch ? (
+                      <CheckCircle2 className="h-3 w-3" />
+                    ) : (
+                      <AlertCircle className="h-3 w-3" />
+                    )}
+                    Sum: {countSum} / {Number.isFinite(countTotal) ? countTotal : '?'}
+                  </Badge>
+                ) : null}
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">

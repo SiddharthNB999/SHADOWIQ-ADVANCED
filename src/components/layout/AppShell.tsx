@@ -259,8 +259,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
               <button
                 type="button"
-                onClick={() => handleNavigate('profiles')}
-                className="underline shrink-0 font-medium"
+                onClick={() => {
+                  const realProfile = profiles.find((p) => !p.isDemo)
+                  if (realProfile) {
+                    void switchProfile(realProfile.id)
+                  } else {
+                    handleNavigate('profiles')
+                  }
+                }}
+                className="underline shrink-0 font-medium hover:opacity-80"
               >
                 Exit
               </button>

@@ -51,6 +51,7 @@ export function App() {
   const initialized = useAppStore((s) => s.initialized)
   const loading = useAppStore((s) => s.loading)
   const error = useAppStore((s) => s.error)
+  const activeProfileId = useAppStore((s) => s.activeProfileId)
   const bootstrap = useAppStore((s) => s.bootstrap)
   const setOnline = useAppStore((s) => s.setOnline)
   const pushToast = useAppStore((s) => s.pushToast)
@@ -144,7 +145,7 @@ export function App() {
             </div>
           </div>
         ) : null}
-        <ActiveRouteView />
+        <ActiveRouteView key={activeProfileId ?? 'none'} />
       </AppShell>
     </ErrorBoundary>
   )

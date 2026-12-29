@@ -17,9 +17,6 @@ import { buildDefaultSubjectsAndTopics, db, type ShadowIQDatabase } from './data
  * Production user profiles NEVER receive fabricated records.
  */
 export async function createDemoWorkspace(database: ShadowIQDatabase = db): Promise<Profile> {
-  const existing = await database.profiles.where('isDemo').equals(1).first().catch(() => undefined)
-  if (existing) return existing
-  // Note: Dexie stores booleans cleanly; filter safely in case of boolean vs numeric key
   const allProfiles = await database.profiles.toArray()
   const existingDemo = allProfiles.find((p) => p.isDemo)
   if (existingDemo) return existingDemo

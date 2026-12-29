@@ -119,8 +119,35 @@ test.describe('SHADOW IQ End-to-End Verification', () => {
     } else {
       await page.getByRole('button', { name: 'AI Coach' }).click()
     }
+    await expect(page.getByRole('button', { name: /Offline Engine/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Online AI API/i })).toBeVisible()
     await page.getByRole('button', { name: 'Which subject should I prioritize?' }).click()
     await expect(page.getByText(/Grounded Evidence|Limited Sample/i)).toBeVisible()
+
+    // Verify API Key Setup panel opens cleanly on Online switch
+    await page.getByRole('button', { name: /Online AI API/i }).click()
+    await expect(page.getByRole('textbox', { name: /API Key/i })).toBeVisible()
+    if (testInfo.project.name === 'desktop') {
+      await page.screenshot({ path: `${ARTIFACT_DIR}/e2e_desktop_coach_online.png`, fullPage: false })
+    }
+    await page.getByRole('button', { name: /Offline Engine/i }).click()
+
+    // Verify Modal centers in viewport even on tall scrolled demo ExamsView
+    if (testInfo.project.name === 'mobile-android') {
+      await page.getByRole('button', { name: 'Exams', exact: true }).click()
+    } else {
+      await page.getByRole('button', { name: 'Examination Engine' }).click()
+    }
+    await page.evaluate(() => window.scrollTo(0, 600))
+    await page.getByRole('button', { name: /Add Examination/i }).click()
+    const modalBox = await page.getByRole('dialog', { name: /Record New Examination/i }).locator('> div').boundingBox()
+    expect(modalBox, 'Modal bounding box missing').not.toBeNull()
+    expect(modalBox!.y, `Modal opened offscreen (y=${modalBox!.y})`).toBeLessThan(120)
+    await page.getByRole('button', { name: /Close dialog/i }).click()
+
+    // Verify DEMO banner Exit button actually exits Demo Mode back to real profile
+    await page.getByRole('button', { name: 'Exit', exact: true }).click()
+    await expect(page.getByText(/DEMO Environment:/i)).toBeHidden()
 
     // Test Light Theme toggle visually on desktop
     if (testInfo.project.name === 'desktop') {

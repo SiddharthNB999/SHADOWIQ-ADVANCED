@@ -137,7 +137,7 @@ html.light {
 }
 
 .siq-animate-in {
-  animation: siq-fade-up 180ms ease-out both;
+  animation: siq-fade-up 180ms ease-out backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -20,7 +20,6 @@ import {
 } from '../../lib/dataTransfer'
 import { downloadTextFile, todayDateString } from '../../lib/utils'
 import { useAppStore } from '../../store/useAppStore'
-import type { AIProviderMode } from '../../types/domain'
 import {
   Badge,
   Button,
@@ -49,7 +48,6 @@ export function DataSettingsView() {
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
   const [clearModalOpen, setClearModalOpen] = useState(false)
   const [clearPhrase, setClearPhrase] = useState('')
-  const [proxyUrlInput, setProxyUrlInput] = useState(preferences?.aiProxyUrl ?? '')
 
   const handleExportAllJson = async () => {
     const { json } = await exportDatabaseToJson()
@@ -373,54 +371,27 @@ export function DataSettingsView() {
 
       {/* AI Provider Abstraction Settings */}
       <Card className="space-y-3">
-        <div className="text-sm font-semibold text-ink">AI Coach Provider Configuration</div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Provider Mode" htmlFor="ai-mode">
-            <select
-              id="ai-mode"
-              value={preferences?.aiProvider ?? 'local'}
-              onChange={(e) =>
-                void updatePreferences({ aiProvider: e.target.value as AIProviderMode })
-              }
-              className={inputClass}
-            >
-              <option value="local">Local Analytical Engine (Offline, Recommended)</option>
-              <option value="proxy">Custom Authenticated Backend Proxy (Optional)</option>
-            </select>
-          </Field>
-          <Field
-            label="Secure Proxy Endpoint URL"
-            htmlFor="ai-proxy"
-            hint="Never enter API keys in the browser. Authenticate on your server."
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold text-ink">AI Coach — Offline &amp; Online API Setup</div>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Switch between the built-in <strong>Offline Engine</strong> and <strong>Online AI API</strong>{' '}
+              (Google Gemini, OpenAI, OpenRouter, or Custom Backend Proxy) directly inside the AI Coach tab.
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => useAppStore.getState().setRoute('coach')}
           >
-            <div className="flex gap-2">
-              <input
-                id="ai-proxy"
-                type="url"
-                disabled={preferences?.aiProvider !== 'proxy'}
-                value={proxyUrlInput}
-                onChange={(e) => setProxyUrlInput(e.target.value)}
-                placeholder="https://your-backend.example/api/coach"
-                className={`${inputClass} disabled:opacity-50`}
-              />
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={preferences?.aiProvider !== 'proxy'}
-                onClick={() => {
-                  void updatePreferences({ aiProxyUrl: proxyUrlInput.trim() })
-                  pushToast('success', 'Proxy URL saved.')
-                }}
-              >
-                Save
-              </Button>
-            </div>
-          </Field>
+            Open AI Coach Setup
+          </Button>
         </div>
         <InfoNote>
-          <strong>Cloud Sync Honesty Notice:</strong> SHADOW IQ stores all data locally in IndexedDB
-          for reliable offline use. Cloud synchronization is not enabled in this local-first build —
-          use JSON backup exports to move data between devices safely.
+          <strong>Security &amp; Cloud Sync Notice:</strong> Any API key you enter is kept strictly in
+          this browser&apos;s <code>localStorage</code> and excluded from exported JSON backups.
+          Examination records stay locally in IndexedDB — use JSON backup exports to move data
+          between devices safely.
         </InfoNote>
       </Card>
 

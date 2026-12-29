@@ -1,3 +1,4 @@
+import { AI_PROVIDER_PRESETS, type LocalAIConfig } from '../lib/aiConfig'
 import { MISTAKE_CATEGORY_META } from '../lib/constants'
 import { todayDateString } from '../lib/utils'
 import type { ExamWithResult, Mistake, StudySession, Subject, Topic } from '../types/domain'
@@ -22,7 +23,7 @@ export interface CoachContext {
 export interface CoachResponse {
   answer: string
   evidence: string[]
-  source: 'local_engine' | 'remote_proxy'
+  source: 'local_engine' | 'remote_proxy' | 'gemini' | 'openai' | 'openrouter'
   dataSufficiency: 'sufficient' | 'limited' | 'none'
   generatedAt: string
 }
@@ -381,4 +382,224 @@ export async function askRemoteCoachProxy(
     dataSufficiency: agg.examCount >= 3 ? 'sufficient' : 'limited',
     generatedAt: new Date().toISOString(),
   }
+}
+
+function buildGroundedContextSnapshot(ctx: CoachContext): {
+  systemPrompt: string
+  evidence: string[]
+  dataSufficiency: CoachResponse['dataSufficiency']
+} {
+  const agg = computeAggregateMetrics(ctx.records)
+  const subMetrics = computeSubjectMetrics(ctx.records, ctx.subjects)
+  const topMetrics = computeTopicMetrics(ctx.records, ctx.subjects, ctx.topics)
+  const weaknesses = detectWeaknesses(subMetrics, topMetrics, ctx.mistakes, {
+    minSubjectQuestions: ctx.minSubjectQuestions,
+    minTopicQuestions: ctx.minTopicQuestions,
+  })
+  const consistency = computeConsistencyIndex(ctx.records)
+  const forecast = generateProgressForecast(ctx.records, ctx.subjects, ctx.minExamsForForecast)
+  const recurrence = computeMistakeRecurrence(ctx.mistakes)
+
+  const summary = {
+    profileName: ctx.profileName,
+    totalExams: agg.examCount,
+    totalQuestions: agg.totalQuestions,
+    totalAttempted: agg.totalAttempted,
+    overallAccuracyPct: agg.overallAccuracyPct,
+    averageScorePct: agg.averageScorePct,
+    medianScorePct: agg.medianScorePct,
+    bestScorePct: agg.highestScorePct,
+    latestScorePct: agg.latestScorePct,
+    recentScoreChangePts: agg.recentImprovementScore.percentagePointChange,
+    avgSecondsPerAttempted: agg.avgSecondsPerAttempted,
+    consistencyScore: consistency.score,
+    trendDirection: forecast.trendDirection,
+    regressionSlopePerExam: forecast.regressionSlopePerExam,
+    forecastRange: forecast.scoreForecast,
+    subjects: subMetrics
+      .filter((s) => s.totalQuestions > 0)
+      .map((s) => ({
+        name: s.subjectName,
+        attempted: s.attempted,
+        accuracyPct: s.accuracyPct,
+        attemptPct: s.attemptPct,
+        avgSecondsPerQ: s.avgSecondsPerAttempted,
+        trendDelta: s.accuracyTrendDelta,
+      })),
+    weaknesses: weaknesses
+      .filter((w) => w.severityLabel !== 'insufficient')
+      .slice(0, 6)
+      .map((w) => ({
+        target: w.topicName ? `${w.topicName} (${w.subjectName})` : w.subjectName,
+        severity: w.severityLabel,
+        confidence: w.confidence,
+        accuracyPct: w.accuracyPct,
+        sampleSize: w.sampleSize,
+        reasons: w.reasons,
+      })),
+    mistakeSummary: {
+      totalEntries: ctx.mistakes.length,
+      openEntries: ctx.mistakes.filter((m) => m.status !== 'resolved').length,
+      topCategories: recurrence.slice(0, 4).map((r) => ({
+        category: MISTAKE_CATEGORY_META[r.category].label,
+        occurrences: r.totalOccurrences,
+        unresolved: r.unresolvedCount,
+      })),
+    },
+    studySessionsLogged: ctx.sessions.length,
+    totalStudyMinutesLogged: ctx.sessions.reduce((a, s) => a + s.durationMinutes, 0),
+  }
+
+  const systemPrompt = [
+    'You are SHADOW IQ AI Coach, an analytical examination performance coach for competitive exams (including Maharashtra Police Bharti).',
+    'Rules you MUST obey:',
+    '1. Ground every statistic strictly in the JSON snapshot below. Never invent exams, marks, dates, or study hours.',
+    '2. Keep Accuracy % (Correct / Attempted) distinct from Score % (Net Marks / Max Marks).',
+    '3. If data is missing or examCount is low, explicitly say what is missing.',
+    '4. Never guarantee exam selection or future marks; describe forecasts as estimates.',
+    '5. Keep answers concise, structured, and immediately actionable.',
+    '',
+    'USER_DATA_SNAPSHOT_JSON:',
+    JSON.stringify(summary),
+  ].join('\n')
+
+  const evidence = [
+    `Exams: ${agg.examCount}`,
+    `Accuracy: ${agg.overallAccuracyPct !== null ? `${agg.overallAccuracyPct.toFixed(1)}%` : '—'}`,
+    `Avg Score: ${agg.averageScorePct !== null ? `${agg.averageScorePct.toFixed(1)}%` : '—'}`,
+    `Open mistakes: ${summary.mistakeSummary.openEntries}`,
+  ]
+
+  const dataSufficiency: CoachResponse['dataSufficiency'] =
+    agg.examCount === 0 && ctx.mistakes.length === 0
+      ? 'none'
+      : agg.examCount >= 3
+        ? 'sufficient'
+        : 'limited'
+
+  return { systemPrompt, evidence, dataSufficiency }
+}
+
+/**
+ * Calls the user's configured Online AI provider (Gemini, OpenAI, OpenRouter, or Custom Proxy)
+ * using the API key entered locally in their browser.
+ */
+export async function askOnlineAIProvider(
+  config: LocalAIConfig,
+  question: string,
+  ctx: CoachContext,
+): Promise<CoachResponse> {
+  if (config.provider === 'proxy') {
+    if (!config.customBaseUrl.trim()) {
+      throw new Error('Custom proxy URL is empty. Configure it in API Settings.')
+    }
+    return askRemoteCoachProxy(config.customBaseUrl.trim(), question, ctx)
+  }
+
+  const apiKey = config.apiKey.trim()
+  if (!apiKey) {
+    throw new Error(`No API key entered for ${AI_PROVIDER_PRESETS[config.provider].label}.`)
+  }
+
+  const preset = AI_PROVIDER_PRESETS[config.provider]
+  const model = config.model.trim() || preset.defaultModel
+  const baseUrl = (config.customBaseUrl.trim() || preset.defaultBaseUrl).replace(/\/+$/, '')
+  const { systemPrompt, evidence, dataSufficiency } = buildGroundedContextSnapshot(ctx)
+
+  if (config.provider === 'gemini') {
+    const endpoint = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: question }] }],
+        generationConfig: { temperature: 0.35, maxOutputTokens: 700 },
+      }),
+    })
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '')
+      throw new Error(`Gemini API HTTP ${res.status}: ${errBody.slice(0, 180) || 'Check your API key and model.'}`)
+    }
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+    }
+    const answer = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim()
+    if (!answer) {
+      throw new Error('Gemini returned an empty response. Try again or check your model name.')
+    }
+    return {
+      answer,
+      evidence,
+      source: 'gemini',
+      dataSufficiency,
+      generatedAt: new Date().toISOString(),
+    }
+  }
+
+  // OpenAI & OpenRouter / OpenAI-compatible chat completions
+  const endpoint = `${baseUrl}/chat/completions`
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${apiKey}`,
+  }
+  if (config.provider === 'openrouter') {
+    headers['HTTP-Referer'] = typeof window !== 'undefined' ? window.location.origin : 'https://shadowiq-advanced.vercel.app'
+    headers['X-Title'] = 'SHADOW IQ'
+  }
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model,
+      temperature: 0.35,
+      max_tokens: 700,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: question },
+      ],
+    }),
+  })
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '')
+    throw new Error(`${preset.shortLabel} API HTTP ${res.status}: ${errBody.slice(0, 180) || 'Check your API key, endpoint, and model.'}`)
+  }
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>
+  }
+  const answer = data.choices?.[0]?.message?.content?.trim()
+  if (!answer) {
+    throw new Error(`${preset.shortLabel} returned an empty response.`)
+  }
+  return {
+    answer,
+    evidence,
+    source: config.provider,
+    dataSufficiency,
+    generatedAt: new Date().toISOString(),
+  }
+}
+
+export async function testOnlineAIConnection(config: LocalAIConfig): Promise<string> {
+  const dummyCtx: CoachContext = {
+    profileName: 'Connection Test',
+    records: [],
+    subjects: [],
+    topics: [],
+    mistakes: [],
+    sessions: [],
+    minSubjectQuestions: 15,
+    minTopicQuestions: 8,
+    minExamsForForecast: 3,
+  }
+  const reply = await askOnlineAIProvider(
+    config,
+    'Reply in 5 words confirming SHADOW IQ connection works.',
+    dummyCtx,
+  )
+  return reply.answer
 }

@@ -1,5 +1,6 @@
 import { AlertTriangle, Info, X } from 'lucide-react'
 import { Component, type ErrorInfo, type ReactNode, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '../../lib/utils'
 
 export function Card({
@@ -261,15 +262,21 @@ export function Modal({
 }) {
   useEffect(() => {
     if (!open) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', handleKey)
+    }
   }, [open, onClose])
 
-  if (!open) return null
-  return (
+  if (!open || typeof document === 'undefined') return null
+
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-[2px] p-0 sm:p-4"
       role="dialog"
@@ -298,7 +305,8 @@ export function Modal({
         </div>
         <div className="p-4 sm:p-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

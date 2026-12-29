@@ -100,8 +100,8 @@ export function MistakesView() {
     [recurrence],
   )
 
-  const subMap = new Map(subjects.map((s) => [s.id, s.name]))
-  const topMap = new Map(topics.map((t) => [t.id, t.name]))
+  const subMap = useMemo(() => new Map(subjects.map((s) => [s.id, s.name])), [subjects])
+  const topMap = useMemo(() => new Map(topics.map((t) => [t.id, t.name])), [topics])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
