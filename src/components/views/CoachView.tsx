@@ -283,15 +283,41 @@ export function CoachView() {
               </Field>
 
               {preset.requiresKey ? (
-                <Field label="Model Name" htmlFor="coach-model" hint="Editable if your provider updates model IDs.">
-                  <input
-                    id="coach-model"
-                    type="text"
-                    value={aiConfig.model}
-                    onChange={(e) => setAiConfig({ ...aiConfig, model: e.target.value })}
-                    placeholder={preset.defaultModel}
-                    className={`${inputClass} font-mono text-xs`}
-                  />
+                <Field label="Model Name" htmlFor="coach-model" hint="Pick a preset or type any active model ID.">
+                  <>
+                    <input
+                      id="coach-model"
+                      type="text"
+                      list="coach-model-presets"
+                      value={aiConfig.model}
+                      onChange={(e) => setAiConfig({ ...aiConfig, model: e.target.value })}
+                      placeholder={preset.defaultModel}
+                      className={`${inputClass} font-mono text-xs`}
+                    />
+                    <datalist id="coach-model-presets">
+                      {preset.suggestedModels.map((m) => (
+                        <option key={m} value={m} />
+                      ))}
+                    </datalist>
+                    {preset.suggestedModels.length > 1 ? (
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {preset.suggestedModels.map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setAiConfig({ ...aiConfig, model: m })}
+                            className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] transition-colors ${
+                              aiConfig.model === m
+                                ? 'border-cyan-500/50 bg-cyan-500/12 text-cyan-600 dark:text-cyan-300'
+                                : 'border-border-subtle bg-surface-elevated text-ink-dim hover:text-ink'
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </>
                 </Field>
               ) : null}
             </div>

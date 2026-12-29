@@ -37,7 +37,23 @@ describe('AI Coach Offline/Online Config & Provider Adapter', () => {
     expect(isOnlineConfigReady(cleared)).toBe(false)
   })
 
-  it('sends grounded Gemini request with x-goog-api-key header (never key in URL)', async () => {
+  it('auto-migrates deprecated Gemini 2.x model IDs to gemini-3.5-flash-lite', () => {
+    window.localStorage.setItem(
+      'shadow_iq_ai_config_v1',
+      JSON.stringify({
+        mode: 'online',
+        provider: 'gemini',
+        apiKey: 'AIzaLEGACYKEY',
+        model: 'gemini-2.0-flash',
+        customBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      }),
+    )
+    const migrated = loadLocalAIConfig()
+    expect(migrated.model).toBe('gemini-3.5-flash-lite')
+    expect(migrated.apiKey).toBe('AIzaLEGACYKEY')
+  })
+
+  it('sends grounded Gemini 3.5 Flash-Lite request with x-goog-api-key header and no deprecated temperature param', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -50,7 +66,7 @@ describe('AI Coach Offline/Online Config & Provider Adapter', () => {
       mode: 'online',
       provider: 'gemini',
       apiKey: 'AIzaSECRET_TEST',
-      model: 'gemini-2.0-flash',
+      model: 'gemini-3.5-flash-lite',
       customBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     }
     const res = await askOnlineAIProvider(cfg, 'Which subject should I prioritize?', {
@@ -68,8 +84,11 @@ describe('AI Coach Offline/Online Config & Provider Adapter', () => {
     expect(res.source).toBe('gemini')
     expect(res.answer).toBe('Focus on Mathematics first.')
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain('/models/gemini-3.5-flash-lite:generateContent')
     expect(url).not.toContain('AIzaSECRET_TEST')
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('AIzaSECRET_TEST')
+    const body = JSON.parse(String(init.body)) as { generationConfig: Record<string, unknown> }
+    expect(body.generationConfig).not.toHaveProperty('temperature')
   })
 
   it('calls OpenAI chat completions endpoint and validates HTTP errors cleanly', async () => {

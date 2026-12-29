@@ -517,7 +517,7 @@ export async function askOnlineAIProvider(
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: question }] }],
-        generationConfig: { temperature: 0.35, maxOutputTokens: 700 },
+        generationConfig: { maxOutputTokens: 1200 },
       }),
     })
     if (!res.ok) {

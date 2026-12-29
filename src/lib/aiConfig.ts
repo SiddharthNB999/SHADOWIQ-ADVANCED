@@ -24,6 +24,7 @@ export const AI_PROVIDER_PRESETS: Record<
     label: string
     shortLabel: string
     defaultModel: string
+    suggestedModels: string[]
     defaultBaseUrl: string
     keyPlaceholder: string
     keyHint: string
@@ -33,7 +34,8 @@ export const AI_PROVIDER_PRESETS: Record<
   gemini: {
     label: 'Google Gemini API',
     shortLabel: 'Gemini',
-    defaultModel: 'gemini-2.0-flash',
+    defaultModel: 'gemini-3.5-flash-lite',
+    suggestedModels: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'],
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     keyPlaceholder: 'AIza...',
     keyHint: 'Get a free API key from Google AI Studio (aistudio.google.com/apikey).',
@@ -43,6 +45,7 @@ export const AI_PROVIDER_PRESETS: Record<
     label: 'OpenAI API',
     shortLabel: 'OpenAI',
     defaultModel: 'gpt-4o-mini',
+    suggestedModels: ['gpt-4o-mini', 'gpt-4.1-mini'],
     defaultBaseUrl: 'https://api.openai.com/v1',
     keyPlaceholder: 'sk-...',
     keyHint: 'Get an API key from OpenAI Platform (platform.openai.com/api-keys).',
@@ -51,7 +54,8 @@ export const AI_PROVIDER_PRESETS: Record<
   openrouter: {
     label: 'OpenRouter / OpenAI-Compatible',
     shortLabel: 'OpenRouter',
-    defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
+    defaultModel: 'google/gemini-3.5-flash-lite',
+    suggestedModels: ['google/gemini-3.5-flash-lite', 'meta-llama/llama-3.3-70b-instruct:free'],
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
     keyPlaceholder: 'sk-or-...',
     keyHint: 'Supports OpenRouter or any OpenAI-compatible API endpoint URL.',
@@ -61,12 +65,22 @@ export const AI_PROVIDER_PRESETS: Record<
     label: 'Custom Backend Proxy (Most Secure)',
     shortLabel: 'Custom Proxy',
     defaultModel: '',
+    suggestedModels: [],
     defaultBaseUrl: '',
     keyPlaceholder: 'Handled by your server',
     keyHint: 'Enter your own server endpoint (e.g. https://your-app.vercel.app/api/coach). No browser key needed.',
     requiresKey: false,
   },
 }
+
+const DEPRECATED_GEMINI_MODELS = new Set([
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-2.0-flash-exp',
+  'gemini-2.5-flash',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+])
 
 export const DEFAULT_LOCAL_AI_CONFIG: LocalAIConfig = {
   mode: 'offline',
@@ -86,14 +100,16 @@ export function loadLocalAIConfig(): LocalAIConfig {
     const parsed = JSON.parse(raw) as Partial<LocalAIConfig>
     const provider: OnlineAIProvider =
       parsed.provider && parsed.provider in AI_PROVIDER_PRESETS ? parsed.provider : 'gemini'
+    const rawModel = typeof parsed.model === 'string' ? parsed.model.trim() : ''
+    const resolvedModel =
+      !rawModel || (provider === 'gemini' && DEPRECATED_GEMINI_MODELS.has(rawModel))
+        ? AI_PROVIDER_PRESETS[provider].defaultModel
+        : rawModel
     return {
       mode: parsed.mode === 'online' ? 'online' : 'offline',
       provider,
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
-      model:
-        typeof parsed.model === 'string' && parsed.model.trim()
-          ? parsed.model
-          : AI_PROVIDER_PRESETS[provider].defaultModel,
+      model: resolvedModel,
       customBaseUrl:
         typeof parsed.customBaseUrl === 'string' && parsed.customBaseUrl.trim()
           ? parsed.customBaseUrl
