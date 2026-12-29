@@ -458,6 +458,7 @@ function buildGroundedContextSnapshot(ctx: CoachContext): {
     '3. If data is missing or examCount is low, explicitly say what is missing.',
     '4. Never guarantee exam selection or future marks; describe forecasts as estimates.',
     '5. Keep answers concise, structured, and immediately actionable.',
+    '6. Use plain Unicode symbols (≤, ≥, ×, ÷, ±, →, %) instead of LaTeX syntax like $\\le$ or $...$.',
     '',
     'USER_DATA_SNAPSHOT_JSON:',
     JSON.stringify(summary),

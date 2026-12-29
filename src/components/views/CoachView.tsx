@@ -30,6 +30,7 @@ import {
   type OnlineAIProvider,
 } from '../../lib/aiConfig'
 import { useAppStore } from '../../store/useAppStore'
+import { FormattedCoachText } from '../ui/FormattedCoachText'
 import { Badge, Button, Card, Field, InfoNote, inputClass, SectionHeader } from '../ui/Primitives'
 
 interface MessageItem {
@@ -445,13 +446,17 @@ export function CoachView() {
                 </div>
               ) : null}
               <div
-                className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed space-y-2 whitespace-pre-line ${
+                className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed space-y-2 ${
                   msg.role === 'user'
-                    ? 'bg-cyan-500 text-slate-950 font-medium'
+                    ? 'bg-cyan-500 text-slate-950 font-medium whitespace-pre-line'
                     : 'bg-surface-elevated border border-border-subtle text-ink'
                 }`}
               >
-                <p>{msg.text}</p>
+                {msg.role === 'assistant' ? (
+                  <FormattedCoachText text={msg.text} />
+                ) : (
+                  <p>{msg.text}</p>
+                )}
                 {msg.response ? (
                   <div className="pt-2 border-t border-border-subtle space-y-1.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
